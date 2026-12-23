@@ -34,6 +34,13 @@ target_link_libraries(ob_command PUBLIC orderbook PRIVATE ob_warnings)
 add_executable(orderbook_cli app/main.cpp)
 target_link_libraries(orderbook_cli PRIVATE ob_command ob_warnings)
 
+add_executable(orderbook_bench bench/main.cpp bench/workload.cpp)
+target_link_libraries(orderbook_bench PRIVATE orderbook ob_warnings)
+string(TOUPPER "${CMAKE_BUILD_TYPE}" build_type_upper)
+target_compile_definitions(orderbook_bench PRIVATE
+  OB_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+  OB_BUILD_FLAGS="${CMAKE_CXX_FLAGS_${build_type_upper}}")
+
 include(CTest)  # defines BUILD_TESTING, which is ON by default
 if(BUILD_TESTING)
   include(FetchContent)

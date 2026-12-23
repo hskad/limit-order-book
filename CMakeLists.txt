@@ -33,3 +33,25 @@ target_link_libraries(ob_command PUBLIC orderbook PRIVATE ob_warnings)
 
 add_executable(orderbook_cli app/main.cpp)
 target_link_libraries(orderbook_cli PRIVATE ob_command ob_warnings)
+
+include(CTest)  # defines BUILD_TESTING, which is ON by default
+if(BUILD_TESTING)
+  include(FetchContent)
+  if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)  # timestamp downloaded files at extraction; silences a warning
+  endif()
+  FetchContent_Declare(googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.tar.gz
+    URL_HASH SHA256=65fab701d9829d38cb77c14acdc431d2108bfdbf8979e40eb8ae567edf10b27c)
+  set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(googletest)
+
+  add_executable(orderbook_tests
+    tests/order_book_test.cpp
+    tests/command_test.cpp
+    tests/randomised_test.cpp)
+  target_link_libraries(orderbook_tests PRIVATE ob_command ob_warnings GTest::gtest_main)
+
+  include(GoogleTest)
+  gtest_discover_tests(orderbook_tests)
+endif()

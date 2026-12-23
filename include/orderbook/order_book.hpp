@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <functional>
-#include <list>
 #include <map>
 #include <optional>
 #include <unordered_map>
@@ -20,7 +19,7 @@ class OrderBook {
 public:
     OrderBook() = default;
 
-    // The index points into the book's own levels, so a member-by-member copy would point into the
+    // Orders and levels point at each other, so a member-by-member copy would point into the
     // original book. Nothing here needs copies, so they are disabled (and moves with them).
     OrderBook(const OrderBook&) = delete;
     OrderBook& operator=(const OrderBook&) = delete;
@@ -44,27 +43,33 @@ public:
     std::vector<LevelInfo> depth(Side side, std::size_t max_levels) const;
 
     // Number of resting orders.
-    std::size_t order_count() const { return index_.size(); }
+    std::size_t order_count() const { return orders_.size(); }
 
 private:
+    struct PriceLevel;
+
+    // A resting order is also a node in its level's queue: it holds the queue's links itself.
+    // Pointing at the level means a cancel does not have to search the map for it.
     struct Order {
         OrderId id;
-        Quantity quantity;  // what is still unfilled
-    };
-
-    struct PriceLevel {
-        Price price;
-        std::list<Order> orders;           // front = oldest = first to trade
-        TotalQuantity total_quantity = 0;  // cached sum of orders' quantities
-    };
-
-    // Where a resting order lives. Pointing at the level means a cancel does not have to search the
-    // map for it. Both members stay valid while other orders and levels come and go, because
-    // std::map and std::list never move their elements.
-    struct OrderLocation {
         PriceLevel* level;
-        std::list<Order>::iterator position;
+        Order* previous;    // next older order at this price, nullptr at the front
+        Order* next;        // next newer order at this price, nullptr at the back
+        Quantity quantity;  // what is still unfilled
         Side side;
+    };
+
+    // All orders at one price, as a doubly linked list in arrival order. The level links orders
+    // together but does not own them: `orders_` does.
+    struct PriceLevel {
+        Price price = 0;
+        TotalQuantity total_quantity = 0;  // cached sum of the orders' quantities
+        Order* front = nullptr;            // oldest = first to trade
+        Order* back = nullptr;
+
+        bool empty() const { return front == nullptr; }
+        void push_back(Order& order);
+        void unlink(Order& order);  // works anywhere in the queue, in constant time
     };
 
     // Both maps are ordered best price first, so begin() is always the top of the book.
@@ -86,7 +91,10 @@ private:
 
     Bids bids_;
     Asks asks_;
-    std::unordered_map<OrderId, OrderLocation> index_;
+
+    // Owns every resting order. The links and level pointers above rely on both std::map and
+    // std::unordered_map never moving an element once it is inserted, not even when rehashing.
+    std::unordered_map<OrderId, Order> orders_;
 };
 
 }  // namespace ob

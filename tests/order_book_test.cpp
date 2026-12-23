@@ -4,10 +4,15 @@
 
 #include <limits>
 #include <optional>
+#include <type_traits>
 #include <vector>
 
 namespace ob {
 namespace {
+
+// A copied book would hold pointers into the original.
+static_assert(!std::is_copy_constructible_v<OrderBook>);
+static_assert(!std::is_copy_assignable_v<OrderBook>);
 
 using Trades = std::vector<Trade>;
 using Levels = std::vector<LevelInfo>;

@@ -18,6 +18,13 @@ namespace ob {
 // for every call, so reporting trades does not allocate memory once that vector has grown.
 class OrderBook {
 public:
+    OrderBook() = default;
+
+    // The index points into the book's own levels, so a member-by-member copy would point into the
+    // original book. Nothing here needs copies, so they are disabled (and moves with them).
+    OrderBook(const OrderBook&) = delete;
+    OrderBook& operator=(const OrderBook&) = delete;
+
     // Matches against the other side at `price` or better, then rests whatever is left.
     OrderResult add_limit(OrderId id, Side side, Price price, Quantity quantity,
                           std::vector<Trade>& trades);

@@ -79,13 +79,21 @@ Status OrderBook::cancel(OrderId id) {
         return Status::UnknownOrderId;
     }
 
-    const OrderLocation& location = found->second;
-    if (location.side == Side::Buy) {
-        remove(bids_, location);
-    } else {
-        remove(asks_, location);
-    }
+    const auto [level, position, side] = found->second;
     index_.erase(found);
+    level->total_quantity -= position->quantity;
+    level->orders.erase(position);
+    // Empty levels are never kept, so begin() is always a price with real quantity. This is the only
+    // case in which a cancel has to search the map.
+    if (level->orders.empty()) {
+        // Copied because erase(level->price) would pass a reference into the level it destroys.
+        const Price price = level->price;
+        if (side == Side::Buy) {
+            bids_.erase(price);
+        } else {
+            asks_.erase(price);
+        }
+    }
     return Status::Accepted;
 }
 
@@ -126,21 +134,10 @@ Quantity OrderBook::match(Levels& levels, Crosses crosses, OrderId incoming_id, 
 void OrderBook::rest(OrderId id, Side side, Price price, Quantity quantity) {
     // operator[] creates the level if this is the first order at the price.
     PriceLevel& level = side == Side::Buy ? bids_[price] : asks_[price];
+    level.price = price;
     level.orders.push_back({id, quantity});
     level.total_quantity += quantity;
-    index_.emplace(id, OrderLocation{side, price, std::prev(level.orders.end())});
-}
-
-template <typename Levels>
-void OrderBook::remove(Levels& levels, const OrderLocation& location) {
-    const auto found = levels.find(location.price);
-    PriceLevel& level = found->second;
-    level.total_quantity -= location.position->quantity;
-    level.orders.erase(location.position);
-    // Empty levels are never kept, so begin() is always a price with real quantity.
-    if (level.orders.empty()) {
-        levels.erase(found);
-    }
+    index_.emplace(id, OrderLocation{&level, std::prev(level.orders.end()), side});
 }
 
 std::optional<LevelInfo> OrderBook::best_bid() const { return best_level(bids_); }

@@ -53,16 +53,18 @@ private:
     };
 
     struct PriceLevel {
+        Price price;
         std::list<Order> orders;           // front = oldest = first to trade
         TotalQuantity total_quantity = 0;  // cached sum of orders' quantities
     };
 
-    // Where a resting order lives. std::list iterators stay valid while other elements are
-    // inserted or erased, which is what makes it safe to store one here.
+    // Where a resting order lives. Pointing at the level means a cancel does not have to search the
+    // map for it. Both members stay valid while other orders and levels come and go, because
+    // std::map and std::list never move their elements.
     struct OrderLocation {
-        Side side;
-        Price price;
+        PriceLevel* level;
         std::list<Order>::iterator position;
+        Side side;
     };
 
     // Both maps are ordered best price first, so begin() is always the top of the book.
@@ -81,8 +83,6 @@ private:
 
     void rest(OrderId id, Side side, Price price, Quantity quantity);
 
-    template <typename Levels>
-    static void remove(Levels& levels, const OrderLocation& location);
 
     Bids bids_;
     Asks asks_;

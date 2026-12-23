@@ -26,3 +26,10 @@ target_compile_options(ob_warnings INTERFACE -Wall -Wextra $<$<BOOL:${OB_WERROR}
 add_library(orderbook src/order_book.cpp)
 target_include_directories(orderbook PUBLIC include)
 target_link_libraries(orderbook PRIVATE ob_warnings)
+
+add_library(ob_command app/command.cpp)
+target_include_directories(ob_command PUBLIC app)
+target_link_libraries(ob_command PUBLIC orderbook PRIVATE ob_warnings)
+
+add_executable(orderbook_cli app/main.cpp)
+target_link_libraries(orderbook_cli PRIVATE ob_command ob_warnings)

@@ -1,0 +1,18 @@
+# Build a small book. Prices are in ticks.
+LIMIT 1 SELL 101 50
+LIMIT 2 SELL 101 30
+LIMIT 3 SELL 102 40
+LIMIT 4 BUY 99 60
+PRINT
+# Sweeps all of 101 (order 1 before order 2), takes part of 102, and trades at the resting prices.
+LIMIT 5 BUY 102 100
+PRINT
+# Asks for more than is available: the remainder is cancelled.
+MARKET 6 SELL 75
+CANCEL 3
+# All four of these are rejected.
+CANCEL 3
+LIMIT 7 BUY 100 0
+LIMIT 8 BUY 100.5 10
+LIMIT 9 BUY 100 -10
+PRINT

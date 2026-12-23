@@ -22,9 +22,19 @@ public:
     OrderResult add_limit(OrderId id, Side side, Price price, Quantity quantity,
                           std::vector<Trade>& trades);
 
+    // Matches against the other side at any price. Whatever is left is cancelled, never rested, and
+    // is reported as OrderResult::remaining.
+    OrderResult add_market(OrderId id, Side side, Quantity quantity, std::vector<Trade>& trades);
+
+    // Removes a resting order. An order that has already filled is unknown.
+    Status cancel(OrderId id);
+
     // Highest bid and lowest ask, or nullopt if that side is empty.
     std::optional<LevelInfo> best_bid() const;
     std::optional<LevelInfo> best_ask() const;
+
+    // The best `max_levels` price levels on one side, best first.
+    std::vector<LevelInfo> depth(Side side, std::size_t max_levels) const;
 
     // Number of resting orders.
     std::size_t order_count() const { return index_.size(); }
@@ -52,6 +62,10 @@ private:
     using Bids = std::map<Price, PriceLevel, std::greater<Price>>;
     using Asks = std::map<Price, PriceLevel, std::less<Price>>;
 
+    // The input checks shared by limit and market orders. An ID is a duplicate if an order with that
+    // ID is resting now; IDs of finished orders are forgotten and may be used again.
+    Status validate(OrderId id, Quantity quantity) const;
+
     // Fills `quantity` against `levels`, best price first and oldest order first, for as long as
     // `crosses(best price)` holds. Returns the quantity left unfilled.
     template <typename Levels, typename Crosses>
@@ -59,6 +73,9 @@ private:
                    std::vector<Trade>& trades);
 
     void rest(OrderId id, Side side, Price price, Quantity quantity);
+
+    template <typename Levels>
+    static void remove(Levels& levels, const OrderLocation& location);
 
     Bids bids_;
     Asks asks_;

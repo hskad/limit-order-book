@@ -16,15 +16,34 @@ std::optional<LevelInfo> best_level(const Levels& levels) {
     return LevelInfo{price, level.total_quantity};
 }
 
+template <typename Levels>
+std::vector<LevelInfo> top_levels(const Levels& levels, std::size_t max_levels) {
+    std::vector<LevelInfo> result;
+    for (const auto& [price, level] : levels) {
+        if (result.size() == max_levels) {
+            break;
+        }
+        result.push_back({price, level.total_quantity});
+    }
+    return result;
+}
+
 }  // namespace
+
+Status OrderBook::validate(OrderId id, Quantity quantity) const {
+    if (quantity == 0) {
+        return Status::ZeroQuantity;
+    }
+    if (index_.contains(id)) {
+        return Status::DuplicateOrderId;
+    }
+    return Status::Accepted;
+}
 
 OrderResult OrderBook::add_limit(OrderId id, Side side, Price price, Quantity quantity,
                                  std::vector<Trade>& trades) {
-    if (quantity == 0) {
-        return {Status::ZeroQuantity};
-    }
-    if (index_.contains(id)) {
-        return {Status::DuplicateOrderId};
+    if (const Status status = validate(id, quantity); status != Status::Accepted) {
+        return {status};
     }
 
     Quantity remaining = 0;
@@ -40,6 +59,34 @@ OrderResult OrderBook::add_limit(OrderId id, Side side, Price price, Quantity qu
         rest(id, side, price, remaining);
     }
     return {Status::Accepted, quantity - remaining, remaining};
+}
+
+OrderResult OrderBook::add_market(OrderId id, Side side, Quantity quantity,
+                                  std::vector<Trade>& trades) {
+    if (const Status status = validate(id, quantity); status != Status::Accepted) {
+        return {status};
+    }
+
+    const auto any_price = [](Price) { return true; };
+    const Quantity remaining = side == Side::Buy ? match(asks_, any_price, id, quantity, trades)
+                                                 : match(bids_, any_price, id, quantity, trades);
+    return {Status::Accepted, quantity - remaining, remaining};
+}
+
+Status OrderBook::cancel(OrderId id) {
+    const auto found = index_.find(id);
+    if (found == index_.end()) {
+        return Status::UnknownOrderId;
+    }
+
+    const OrderLocation& location = found->second;
+    if (location.side == Side::Buy) {
+        remove(bids_, location);
+    } else {
+        remove(asks_, location);
+    }
+    index_.erase(found);
+    return Status::Accepted;
 }
 
 template <typename Levels, typename Crosses>
@@ -84,8 +131,24 @@ void OrderBook::rest(OrderId id, Side side, Price price, Quantity quantity) {
     index_.emplace(id, OrderLocation{side, price, std::prev(level.orders.end())});
 }
 
+template <typename Levels>
+void OrderBook::remove(Levels& levels, const OrderLocation& location) {
+    const auto found = levels.find(location.price);
+    PriceLevel& level = found->second;
+    level.total_quantity -= location.position->quantity;
+    level.orders.erase(location.position);
+    // Empty levels are never kept, so begin() is always a price with real quantity.
+    if (level.orders.empty()) {
+        levels.erase(found);
+    }
+}
+
 std::optional<LevelInfo> OrderBook::best_bid() const { return best_level(bids_); }
 
 std::optional<LevelInfo> OrderBook::best_ask() const { return best_level(asks_); }
+
+std::vector<LevelInfo> OrderBook::depth(Side side, std::size_t max_levels) const {
+    return side == Side::Buy ? top_levels(bids_, max_levels) : top_levels(asks_, max_levels);
+}
 
 }  // namespace ob

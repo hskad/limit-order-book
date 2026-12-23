@@ -206,10 +206,14 @@ TEST_F(OrderBookTest, MarketOrderOnAnEmptyBookDoesNothing) {
 TEST_F(OrderBookTest, CancellingTheBestLevelExposesTheNext) {
     limit(1, Side::Buy, 100, 5);
     limit(2, Side::Buy, 99, 7);
+    limit(3, Side::Sell, 101, 5);
+    limit(4, Side::Sell, 102, 7);
 
     EXPECT_EQ(book.cancel(1), Status::Accepted);
     EXPECT_EQ(book.best_bid(), (LevelInfo{99, 7}));
-    EXPECT_EQ(book.order_count(), 1u);
+    EXPECT_EQ(book.cancel(3), Status::Accepted);
+    EXPECT_EQ(book.best_ask(), (LevelInfo{102, 7}));
+    EXPECT_EQ(book.order_count(), 2u);
 }
 
 TEST_F(OrderBookTest, CancellingFromTheMiddleKeepsTheQueueOrder) {

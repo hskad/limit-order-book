@@ -88,7 +88,6 @@ private:
 
     void rest(OrderId id, Side side, Price price, Quantity quantity);
 
-
     Bids bids_;
     Asks asks_;
 

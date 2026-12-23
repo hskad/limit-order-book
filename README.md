@@ -132,7 +132,7 @@ Hash map operations are O(1) on average, and O(number of orders) in the worst ca
 | CPU | Intel Core i5-1340P (laptop), Ubuntu 24.04 on WSL2 |
 | Compiler | GCC 13.3.0, `-O3 -DNDEBUG` |
 | Operations | 2,000,000 per trial: 53% limit, 5% market, 42% cancel |
-| Book size | About 50,000 resting orders on about 970 price levels, steady throughout |
+| Book size | 50,000 resting orders at the start, 49,754 at the end on 967 price levels |
 | Random seed | 42 |
 
 The workload is generated before timing starts. Throughput and latency are measured in separate

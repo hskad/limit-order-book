@@ -6,16 +6,21 @@
 #include <map>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 #include "orderbook/types.hpp"
 
 namespace ob {
 
-// A single-instrument, single-threaded limit order book.
+// A single-instrument, single-threaded limit order book with price-time priority matching.
+//
+// Trades are appended to a vector supplied by the caller. The caller can clear and reuse one vector
+// for every call, so reporting trades does not allocate memory once that vector has grown.
 class OrderBook {
 public:
-    // Adds a limit order to the back of the queue at its price.
-    OrderResult add_limit(OrderId id, Side side, Price price, Quantity quantity);
+    // Matches against the other side at `price` or better, then rests whatever is left.
+    OrderResult add_limit(OrderId id, Side side, Price price, Quantity quantity,
+                          std::vector<Trade>& trades);
 
     // Highest bid and lowest ask, or nullopt if that side is empty.
     std::optional<LevelInfo> best_bid() const;
@@ -46,6 +51,12 @@ private:
     // Both maps are ordered best price first, so begin() is always the top of the book.
     using Bids = std::map<Price, PriceLevel, std::greater<Price>>;
     using Asks = std::map<Price, PriceLevel, std::less<Price>>;
+
+    // Fills `quantity` against `levels`, best price first and oldest order first, for as long as
+    // `crosses(best price)` holds. Returns the quantity left unfilled.
+    template <typename Levels, typename Crosses>
+    Quantity match(Levels& levels, Crosses crosses, OrderId incoming_id, Quantity quantity,
+                   std::vector<Trade>& trades);
 
     void rest(OrderId id, Side side, Price price, Quantity quantity);
 

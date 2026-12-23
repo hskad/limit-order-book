@@ -25,6 +25,17 @@ enum class Status : std::uint8_t {
     UnknownOrderId,
 };
 
+// One fill. The price is always the resting order's price, so any price improvement goes to the
+// incoming order.
+struct Trade {
+    OrderId resting_id = 0;
+    OrderId incoming_id = 0;
+    Price price = 0;
+    Quantity quantity = 0;
+
+    friend bool operator==(const Trade&, const Trade&) = default;
+};
+
 // What happened to one incoming order. When accepted, filled + remaining == the submitted quantity.
 struct OrderResult {
     Status status = Status::Accepted;
